@@ -1,7 +1,7 @@
 // Flat print-style illustrations for the card activities (field-manual design, docs/DESIGN.md).
 // Solid fills, 3-unit ink outlines, a limited palette (ink, paper, yellow, red, cobalt and two neutrals).
 // No gradients and no glows: light sources get a flat yellow halo ring or rays instead.
-// Each call returns markup drawn on a 120 x 120 box. The class ic-flicker makes a flame jump in two hard steps.
+// Each call returns markup drawn on a 120 x 120 box. Nothing in an icon moves.
 
 export type IconKey =
   | 'sun' | 'star' | 'candle' | 'lightning' | 'bulb' | 'firefly' | 'torch' | 'campfire'
@@ -14,9 +14,6 @@ let uid = 0;
 
 export const ICON_CSS = `
   .ic{display:block;width:100%;height:100%;overflow:visible}
-  .ic .ic-flicker{animation:ic-flicker .9s steps(1,end) infinite;transform-box:fill-box;transform-origin:50% 100%}
-  @keyframes ic-flicker{0%{transform:scale(1,1)}50%{transform:scale(.94,1.06)}}
-  @media (prefers-reduced-motion:reduce){.ic *{animation:none !important}}
 `;
 
 /** Triangular rays around a centre (flat yellow, ink outline). */
@@ -45,7 +42,7 @@ function eyeArt(p: string) {
 }
 
 function flame(x: number, y: number, s: number, outer = Y, inner = R) {
-  return `<g transform="translate(${x} ${y}) scale(${s})"><g class="ic-flicker"><path d="M0 -44 C14 -24 22 -10 18 6 C15 18 8 22 0 22 C-10 22 -18 16 -18 4 C-18 -8 -10 -14 -6 -24 C-3 -16 -1 -14 1 -13 C3 -22 2 -32 0 -44Z" fill="${outer}"/>
+  return `<g transform="translate(${x} ${y}) scale(${s})"><g><path d="M0 -44 C14 -24 22 -10 18 6 C15 18 8 22 0 22 C-10 22 -18 16 -18 4 C-18 -8 -10 -14 -6 -24 C-3 -16 -1 -14 1 -13 C3 -22 2 -32 0 -44Z" fill="${outer}"/>
     <path d="M0 -10 C6 -2 9 4 8 10 C7 16 4 18 0 18 C-5 18 -8 14 -7 8 C-6 2 -2 -2 0 -10Z" fill="${inner}" stroke-width="2.5"/></g></g>`;
 }
 
