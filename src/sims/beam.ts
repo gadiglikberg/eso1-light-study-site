@@ -2,8 +2,8 @@ import type { SimMount } from '../types';
 import { el, stage2d, slider, choice, toggle, taskList, addStyle } from '../ui';
 import { clamp } from '../physics';
 import {
-  TEXT, YELLOW, animLoop, layer, bloom, glowPath, pill, smallNote, drawWall, drawTable, vignette, drawRod, contactShadow,
-  drawLaser, drawTorch, drawDeviceStand, Sparks, celebrating, reducedMotion, rng,
+  TEXT, YELLOW, animLoop, layer, bloom, glowPath, pill, drawWall, drawTable, drawRod,
+  drawLaser, drawTorch, drawDeviceStand, celebrating, reducedMotion, rng,
 } from './lab-art';
 
 type Kind = 'torch' | 'laser';
@@ -11,43 +11,43 @@ const N = 900;
 const K = { x: -0.45, y: -0.3 }; // screen shift for one unit of depth into the room
 
 export const mount: SimMount = (root, ctx) => {
-  addStyle('beam', `.beam-reads{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
-    .beam-reads .readout{border-width:2px 2px 2px 10px;transition:border-color .12s ease-out}
-    .beam-reads .readout.beam-yes{border-color:var(--good)}
-    .beam-ctrls button{min-height:44px}`);
+  addStyle('beam', `.beam-ctrls{margin:12px 0 0}.beam-ctrls button{min-height:44px}
+    .beam-read{margin:10px 0 0}
+    @media (max-width:600px){.beam-ctrls .ctl{flex:1 1 100%}}`);
   const hash = new URLSearchParams(location.hash.split('/')[3] || '');
   let kind: Kind = hash.get('light') === 'laser' ? 'laser' : 'torch';
   let talc = clamp((+(hash.get('talc') ?? 0)) / 100, 0, 1);
   let showRay = hash.get('ray') === '1';
   const reduced = reducedMotion();
 
-  root.append(el('p', {}, 'The room is dark. Choose a light, then add talc powder to the air. Where do you see the light?'));
   const TASKS = [
     { id: 'beam-torch', label: 'Use the torch and add enough talc powder to see its beam.' },
     { id: 'beam-laser', label: 'Use the laser pointer and add enough talc powder to see its beam.' },
   ];
   const tasks = taskList(ctx, TASKS);
+  root.append(tasks.el);
+  const st = stage2d(root, root.clientWidth < 560 ? 1.0 : 1.9, 480);
+  st.canvas.setAttribute('role', 'img');
+  st.canvas.setAttribute('aria-label', 'A light source in a dark room points at a white board. Talc powder in the air makes the beam visible.');
 
   let lastTalc = talc, shakeUntil = 0;
   const sLight = choice<Kind>('Light', [{ value: 'torch', label: 'Torch' }, { value: 'laser', label: 'Laser pointer' }], kind, x => { kind = x; check(); });
   const sTalc = slider('Talc powder in the air', 0, 100, Math.round(talc * 100), 1, x => {
     talc = x / 100;
-    if (talc > lastTalc) { sprinkle(talc - lastTalc); shakeUntil = performance.now() + 700; }
+    if (talc > lastTalc) { sprinkle(talc - lastTalc); shakeUntil = performance.now() + 200; }
     lastTalc = talc; check();
   }, x => (x === 0 ? 'none' : x < 25 ? 'a little' : x < 60 ? 'some' : x < 85 ? 'a lot' : 'lots'));
   const tRay = toggle('Show the ray (model)', showRay, x => { showRay = x; });
   tRay.set(showRay);
-  root.append(el('div', { class: 'controls beam-ctrls' }, sLight.el, sTalc.el, tRay.el));
+  const rVis = el('p', { class: 'beam-read', 'aria-live': 'polite' });
+  root.append(
+    el('div', { class: 'controls beam-ctrls' }, sLight.el, sTalc.el),
+    rVis,
+    el('details', { class: 'more' }, el('summary', {}, 'More controls'), el('div', { class: 'row' }, tRay.el)),
+    el('p', { class: 'small muted' }, 'We only see light when it hits something.'),
+  );
 
-  const st = stage2d(root, root.clientWidth < 560 ? 1.0 : 1.9, 480);
-  st.canvas.setAttribute('role', 'img');
-  st.canvas.setAttribute('aria-label', 'A light source in a dark room points at a white board. Talc powder in the air makes the beam visible.');
-  const rVis = el('span', { class: 'readout' });
-  root.append(el('div', { class: 'beam-reads' }, rVis),
-    el('p', { class: 'note' }, 'We cannot see light itself. We see it only when it hits something.'), tasks.el);
-
-  const sparks = new Sparks();
-  const complete = celebrating(tasks, TASKS, ctx, () => st.wrap, () => { const G = geom(); sparks.burst(G.xb, G.y0, kind === 'torch' ? '255,224,138' : '255,110,100', 50, 170); });
+  const complete = celebrating(tasks, TASKS, ctx, () => st.wrap);
 
   // Dust specks: positions are fractions of the room. They are only seen where the beam lights them.
   const R = rng(5);
@@ -82,18 +82,8 @@ export const mount: SimMount = (root, ctx) => {
     bgKey = key;
     bg = layer(G.w, G.h, c => {
       const { w, h, yBack, yFront } = G;
-      drawWall(c, 0, 0, w, yBack + 2, 21);
-      // blackout blind on the back wall: the room is dark
-      const bx0 = w * 0.08, bx1 = w * (G.narrow ? 0.34 : 0.27), by0 = h * 0.07, by1 = h * 0.36;
-      c.fillStyle = '#0b0c10'; c.fillRect(bx0 - 6, by0 - 6, bx1 - bx0 + 12, by1 - by0 + 12);
-      c.fillStyle = '#1d1e23'; c.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
-      c.strokeStyle = '#0b0c10'; c.lineWidth = 2;
-      for (let y = by0 + 8; y < by1; y += 8) { c.beginPath(); c.moveTo(bx0, y); c.lineTo(bx1, y); c.stroke(); }
-      c.fillStyle = 'rgba(242,239,230,.14)'; c.fillRect(bx0 - 6, by0 - 6, bx1 - bx0 + 12, 2); // a faint edge of daylight held back
-      c.fillStyle = '#2e2f35'; c.fillRect(bx0 - 10, by1 + 2, bx1 - bx0 + 20, 5);
-      c.strokeStyle = '#000'; c.lineWidth = 1.5; c.strokeRect(bx0 - 10, by1 + 2, bx1 - bx0 + 20, 5);
-      drawTable(c, 0, w, yBack, yFront, h, 8);
-      vignette(c, w, h, 0.5);
+      drawWall(c, 0, 0, w, yBack + 2);
+      drawTable(c, 0, w, yBack, yFront, h);
     });
     return bg;
   }
@@ -105,28 +95,14 @@ export const mount: SimMount = (root, ctx) => {
   }
 
   function drawBoard(c: CanvasRenderingContext2D, G: Geo) {
-    // feet and legs
+    // two flat legs
     for (const z of [G.bz * 0.75, -G.bz * 0.75]) {
-      const f = bp(G, G.yT, z);
-      contactShadow(c, f.x, f.y + 2, 26, 6, 0.6);
-      c.fillStyle = '#2e2f35'; c.fillRect(f.x - 16, f.y - 5, 32, 7); c.strokeStyle = '#000'; c.lineWidth = 1.5; c.strokeRect(f.x - 16, f.y - 5, 32, 7);
-      const top = bp(G, G.bBot - 4, z); c.fillStyle = '#8a8984'; c.fillRect(top.x - 2, top.y, 4, f.y - 5 - top.y);
+      const f = bp(G, G.yT, z), top = bp(G, G.bBot - 4, z);
+      c.fillStyle = '#5d5f68'; c.fillRect(top.x - 2, top.y, 4, f.y - top.y);
+      c.fillStyle = '#2c2e35'; c.fillRect(f.x - 14, f.y - 4, 28, 5);
     }
-    const pts = boardPath(c, G);
-    const gr = c.createLinearGradient(pts[0].x, pts[0].y, pts[2].x, pts[2].y);
-    gr.addColorStop(0, '#9b998f'); gr.addColorStop(0.6, '#c4c1b6'); gr.addColorStop(1, '#d4d1c6');
-    c.fillStyle = gr; c.fill();
-    // thickness: front edge and top edge
-    const th = Math.max(5, G.w * 0.007);
-    c.fillStyle = '#5d5c57';
-    c.beginPath(); c.moveTo(pts[1].x, pts[1].y); c.lineTo(pts[1].x + th, pts[1].y); c.lineTo(pts[2].x + th, pts[2].y); c.lineTo(pts[2].x, pts[2].y); c.closePath(); c.fill();
-    c.fillStyle = '#e6e3d8';
-    c.beginPath(); c.moveTo(pts[0].x, pts[0].y); c.lineTo(pts[0].x + th, pts[0].y); c.lineTo(pts[1].x + th, pts[1].y); c.lineTo(pts[1].x, pts[1].y); c.closePath(); c.fill();
-    // aluminium frame
-    c.strokeStyle = '#d6d4cc'; c.lineWidth = 2.5; boardPath(c, G); c.stroke();
-    // the room is dark, so the board itself is dim
-    boardPath(c, G); c.fillStyle = 'rgba(8,8,10,.62)'; c.fill();
-    c.strokeStyle = '#000'; c.lineWidth = 1; boardPath(c, G); c.stroke();
+    // the board: a flat light face, dim because the room is dark
+    boardPath(c, G); c.fillStyle = '#4b4a46'; c.fill();
   }
 
   function onBoard(c: CanvasRenderingContext2D, G: Geo, f: () => void) {
@@ -137,28 +113,17 @@ export const mount: SimMount = (root, ctx) => {
 
   function drawSieve(c: CanvasRenderingContext2D, G: Geo, t: number) {
     const { sieveX: x, sieveY: y, sieveR: r } = G;
-    const shake = !reduced && performance.now() < shakeUntil ? Math.sin(t * 60) * 2.5 : 0;
-    // hung from a ceiling bracket, out of the way of the light
-    const hx = x + r * 1.6;
-    c.fillStyle = '#2e2f35'; c.fillRect(hx - 16, -4, 32, 10); c.strokeStyle = '#000'; c.lineWidth = 1.5; c.strokeRect(hx - 16, -4, 32, 10);
-    drawRod(c, hx, 0, y - r * 0.9, 3);
-    c.fillStyle = '#3e3f45'; c.fillRect(hx - 6, y - r * 1.05, 12, 12); c.strokeStyle = '#000'; c.lineWidth = 1.5; c.strokeRect(hx - 6, y - r * 1.05, 12, 12);
-    c.strokeStyle = '#b9b8b1'; c.lineWidth = 4; c.lineCap = 'butt'; c.beginPath(); c.moveTo(hx, y - r); c.lineTo(x + r * 0.7 + shake, y - r * 0.55); c.stroke();
+    const shake = !reduced && performance.now() < shakeUntil ? Math.sin(t * 60) * 2 : 0;
+    drawRod(c, x + shake, 0, y - r * 0.7, 1.5);
     c.save(); c.translate(x + shake, y);
-    // cup of the sieve
-    const cg = c.createLinearGradient(-r, 0, r, 0); cg.addColorStop(0, '#3e3f45'); cg.addColorStop(0.35, '#d6d4cc'); cg.addColorStop(0.7, '#77766f'); cg.addColorStop(1, '#2e2f35');
-    c.fillStyle = cg; c.beginPath(); c.moveTo(-r, -r * 0.7); c.lineTo(r, -r * 0.7); c.lineTo(r * 0.85, r * 0.35); c.lineTo(-r * 0.85, r * 0.35); c.closePath(); c.fill();
-    c.strokeStyle = '#000'; c.lineWidth = 1.5; c.stroke();
-    c.fillStyle = '#eeece4'; c.beginPath(); c.ellipse(0, -r * 0.7, r, r * 0.22, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#f4f4ee'; c.beginPath(); c.ellipse(0, -r * 0.66, r * 0.86, r * 0.16, 0, 0, Math.PI * 2); c.fill(); // talc inside
-    // mesh at the bottom
-    c.strokeStyle = 'rgba(214,212,204,.6)'; c.lineWidth = 1;
-    c.beginPath(); c.ellipse(0, r * 0.35, r * 0.85, r * 0.18, 0, 0, Math.PI * 2); c.stroke();
-    for (let i = -3; i <= 3; i++) { c.beginPath(); c.moveTo(i * r * 0.22, r * 0.2); c.lineTo(i * r * 0.22, r * 0.5); c.stroke(); }
+    // cup of the sieve, with talc inside and a mesh at the bottom
+    c.fillStyle = '#5d5f68'; c.beginPath(); c.moveTo(-r, -r * 0.7); c.lineTo(r, -r * 0.7); c.lineTo(r * 0.85, r * 0.35); c.lineTo(-r * 0.85, r * 0.35); c.closePath(); c.fill();
+    c.fillStyle = '#e6e4dc'; c.beginPath(); c.ellipse(0, -r * 0.7, r, r * 0.2, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#8f9199'; c.beginPath(); c.ellipse(0, r * 0.35, r * 0.85, r * 0.16, 0, 0, Math.PI * 2); c.fill();
     c.restore();
   }
 
-  function tag(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'center') { pill(c, text, x, y, color, align, 12.5); }
+  function tag(c: CanvasRenderingContext2D, text: string, x: number, y: number, color: string, align: CanvasTextAlign = 'center') { pill(c, text, x, y, color, align, 13); }
 
   let shown = talc;
   function draw(t: number, dt: number) {
@@ -223,10 +188,10 @@ export const mount: SimMount = (root, ctx) => {
       const dy = Math.abs(py - y0), hw = halfW(px);
       const f = torch ? (dy < hw ? 1 - 0.6 * (dy / hw) ** 2 : 0) : (dy < 2.6 ? 1 - dy / 3.5 : 0);
       if (f <= 0) continue;
-      const tw = 0.6 + 0.4 * Math.sin(t * 6 + sp.ph * 7);
+      const tw = 1;
       c.fillStyle = torch ? `rgba(255,236,180,${(0.5 + 0.5 * f) * tw})` : `rgba(255,120,110,${(0.6 + 0.4 * f) * tw})`;
       c.beginPath(); c.arc(px, py, sp.r * (torch ? 1 : 1.35), 0, 7); c.fill();
-      if (sp.r > 1.7 && tw > 0.9) bloom(c, px, py, 7, torch ? '255,236,180' : '255,90,80', 0.5);
+      if (sp.r > 1.7) bloom(c, px, py, 7, torch ? '255,236,180' : '255,90,80', 0.4);
     }
     c.restore();
 
@@ -245,14 +210,13 @@ export const mount: SimMount = (root, ctx) => {
     }
 
     // the light source itself
-    if (torch) drawTorch(c, xs, y0, 0, L * 0.95, true, t);
-    else drawLaser(c, xs, y0, 0, L, true, t);
+    if (torch) drawTorch(c, xs, y0, 0, L * 0.95, true);
+    else drawLaser(c, xs, y0, 0, L, true);
     if (!torch) { c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = '#ff6a5a'; c.beginPath(); c.arc(xb, y0, 3, 0, 7); c.fill(); c.restore(); }
 
-    tag(c, torch ? 'torch' : 'laser pointer', xs - L * 0.5, y0 - L * 0.3 - 18, TEXT);
-    tag(c, 'white board', bp(G, G.bTop, G.bz).x + 6, Math.max(16, G.bTop + K.y * G.bz - 14), TEXT, 'center');
-    tag(c, 'talc powder', G.sieveX - G.sieveR - 8, G.sieveY - G.sieveR * 0.3, TEXT, 'right');
-    smallNote(c, 'Not to scale', w - 8, h - 14);
+    tag(c, torch ? 'Torch' : 'Laser pointer', xs - L * 0.5, y0 - L * 0.3 - 18, TEXT);
+    tag(c, 'White board', bp(G, G.bTop, G.bz).x + 6, Math.max(16, G.bTop + K.y * G.bz - 14), TEXT, 'center');
+    tag(c, 'Talc powder', G.sieveX - G.sieveR - 8, G.sieveY - G.sieveR * 0.3, TEXT, 'right');
 
     // ray (model) and beam labels
     if (showRay) {
@@ -263,17 +227,15 @@ export const mount: SimMount = (root, ctx) => {
       const lx = xs + (xb - xs) * 0.42, hw = halfW(lx);
       c.save(); c.strokeStyle = 'rgba(242,239,230,0.75)'; c.lineWidth = 1.5;
       c.beginPath(); c.moveTo(lx, y0 - 2); c.lineTo(lx, y0 - hw - 22); c.moveTo(lx + 40, y0 + hw); c.lineTo(lx + 40, y0 + hw + 22); c.stroke(); c.restore();
-      tag(c, 'ray: the arrow we draw', lx, y0 - hw - 30, '#ffffff');
-      tag(c, 'beam: the real light', lx + 40, y0 + hw + 30, torch ? YELLOW : '#ff8a80');
+      tag(c, 'Ray: the arrow we draw', lx, y0 - hw - 30, '#ffffff');
+      tag(c, 'Beam: the real light', lx + 40, y0 + hw + 30, torch ? YELLOW : '#ff8a80');
     }
-    sparks.step(dt); sparks.draw(c);
     check();
   }
 
   function check() {
     const visible = talc >= 0.3;
     rVis.textContent = visible ? 'Can we see the beam? Yes, the talc powder shows it.' : talc > 0 ? 'Can we see the beam? Only a little. Add more talc.' : 'Can we see the beam? No. We only see the spot on the board.';
-    rVis.classList.toggle('beam-yes', visible);
     if (visible) complete(kind === 'torch' ? 'beam-torch' : 'beam-laser');
   }
 
