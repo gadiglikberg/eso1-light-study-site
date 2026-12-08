@@ -84,12 +84,23 @@ export function toggle(label: string, value: boolean, onChange: (v: boolean) => 
   return { el: b, set: (x: boolean) => { v = x; b.classList.toggle('on', v); } };
 }
 
-/** The task checklist shown under a simulation. Call complete(id) when the student achieves a task. */
+/** The tasks of a simulation, shown one at a time as the current mission. Call complete(id) when the student achieves a task. */
 export function taskList(ctx: SimContext, tasks: SimTask[]) {
-  const items = new Map<string, HTMLLIElement>();
-  const ul = el('ul', { class: 'tasks' });
-  for (const t of tasks) { const li = el('li', { class: ctx.isDone(t.id) ? 'done' : '' }, t.label); items.set(t.id, li); ul.append(li); }
-  return { el: el('div', {}, el('h3', {}, 'Your tasks'), ul), complete: (id: string) => { ctx.done(id); items.get(id)?.classList.add('done'); } };
+  const pips = el('span', { class: 'mission-pips', 'aria-hidden': 'true' });
+  const count = el('span', { class: 'mission-n' });
+  const text = el('span', { class: 'mission-t' });
+  const node = el('div', { class: 'mission', role: 'status' }, el('div', { class: 'mission-top' }, count, pips), text);
+  const draw = (justDone = false) => {
+    const done = tasks.filter(t => ctx.isDone(t.id)).length;
+    const cur = tasks.find(t => !ctx.isDone(t.id));
+    pips.replaceChildren(...tasks.map(t => el('i', { class: ctx.isDone(t.id) ? 'done' : t === cur ? 'cur' : '' })));
+    count.textContent = cur ? (tasks.length > 1 ? `Task ${tasks.indexOf(cur) + 1} of ${tasks.length}` : 'Your task') : 'All tasks done';
+    text.textContent = cur ? cur.label : (tasks.length > 1 ? `You finished all ${done} tasks. Keep exploring or go to the next page.` : 'Task finished. Keep exploring or go to the next page.');
+    node.classList.toggle('all', !cur);
+    if (justDone) { node.classList.remove('flash'); void node.offsetWidth; node.classList.add('flash'); }
+  };
+  draw();
+  return { el: node, complete: (id: string) => { if (ctx.isDone(id)) return; ctx.done(id); draw(true); } };
 }
 
 /** Click-to-sort exercise: each item gets one button per category. Calls onAllCorrect when everything is right. */

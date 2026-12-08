@@ -3,7 +3,7 @@ import { MODULES } from './modules';
 import { CONTENT, GLOSSARY } from './content';
 import { SIMS } from './sims';
 import { el, questionView, shuffle } from './ui';
-import { markTask, taskDone, moduleProgress, missedIds, recordExam, examScores, resetProgress } from './progress';
+import { markTask, taskDone, moduleProgress, missedIds, recordExam, resetProgress, answerState, isSeen, markSeen, onProgress } from './progress';
 import type { Question, SimContext } from './types';
 
 const app = document.getElementById('app')!;
@@ -14,23 +14,25 @@ const allQuestions = (): (Question & { module: string })[] => MODULES.flatMap(m 
 function shell(...kids: Node[]) {
   const top = el('header', { class: 'top' },
     el('a', { class: 'brand', href: '#/' }, el('i'), 'LIGHT', el('span', {}, ' from the Universe')),
-    el('nav', {}, el('a', { href: '#/' }, 'Modules'), el('a', { href: '#/glossary' }, 'Glossary'), el('a', { href: '#/review' }, 'Review'), el('a', { href: '#/exam' }, 'Mock exam')));
+    el('nav', {}, el('a', { href: '#/glossary' }, 'Glossary'), el('a', { href: '#/review' }, 'Review'), el('a', { href: '#/exam' }, 'Mock exam')));
   app.replaceChildren(top, el('main', { class: 'wrap' }, ...kids));
   window.scrollTo(0, 0);
 }
 
+// Activities that are not about a dark room use the light window.
+const LIGHT_SIMS = new Set(['sources', 'report']);
 function mountSim(id: string): HTMLElement {
-  const root = el('div', { class: 'sim', 'data-sim': id });
+  const root = el('div', { class: LIGHT_SIMS.has(id) ? 'sim light' : 'sim', 'data-sim': id });
   const m = SIMS[id];
   if (!m) { root.append(el('p', { class: 'bad' }, `Unknown simulation "${id}".`)); return root; }
   // Mount after the element is in the page so simulations can measure their size.
-  queueMicrotask(() => { try { cleanups.push(m(root, ctx)); } catch (e) { console.error(e); root.append(el('p', { class: 'bad' }, 'This simulation failed to start.')); } });
+  queueMicrotask(() => { try { cleanups.push(m(root, ctx)); const ms = root.querySelector('.mission'); if (ms) root.prepend(ms); } catch (e) { console.error(e); root.append(el('p', { class: 'bad' }, 'This simulation failed to start.')); } });
   return root;
 }
 
 function home() {
-  // Home page: the cover and contents page of the field manual. Flat print illustrations in ink and three spot colours.
-  const K = '#14110f', P = '#fffdf7', P2 = '#e9e2d2', Y = '#ffcf33', R = '#e63b2e', B = '#2447d8';
+  // Home page: a title, one button to continue, and one plain card per module.
+  const K = '#1b1a18', P = '#ffffff', P2 = '#f0ece3', Y = '#ffcf33', R = '#e63b2e', B = '#2447d8';
   const sunRays = (cx: number, cy: number, r0: number, r1: number, n: number) => Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2, w = Math.PI / n * 0.55;
     const p = (rr: number, aa: number) => `${(cx + Math.cos(aa) * rr).toFixed(1)} ${(cy + Math.sin(aa) * rr).toFixed(1)}`;
@@ -56,9 +58,7 @@ function home() {
       <path d="M40 56 H84" stroke="${R}" stroke-width="4"/><path d="M94 56 H116" stroke="${R}" stroke-width="4"/><path d="M126 56 H164" stroke="${R}" stroke-width="3" stroke-dasharray="6 4"/>
       <rect x="84" y="16" width="10" height="76" fill="${P}"/><path d="M86 30 l6 -6 M86 44 l6 -6" stroke="${B}" stroke-width="2"/>
       <rect x="116" y="16" width="10" height="76" fill="${P2}"/><path d="M116 28 l10 -10 M116 40 l10 -10 M116 52 l10 -10 M116 64 l10 -10 M116 76 l10 -10 M116 88 l10 -10" stroke-width="1.2"/>
-      <rect x="164" y="16" width="10" height="76" fill="${K}"/><rect x="160" y="52" width="4" height="8" fill="${R}" stroke="none"/>
-      <text x="89" y="108" text-anchor="middle" fill="${K}" stroke="none" font-family="SpaceMono, monospace" font-weight="700" font-size="13">clear</text>
-      <text x="169" y="108" text-anchor="middle" fill="${K}" stroke="none" font-family="SpaceMono, monospace" font-weight="700" font-size="13">opaque</text>`,
+      <rect x="164" y="16" width="10" height="76" fill="${K}"/><rect x="160" y="52" width="4" height="8" fill="${R}" stroke="none"/>`,
     m4: `<path d="M120 80 L102.3 63.8 A24 24 0 0 1 120 56Z M120 80 L120 56 A24 24 0 0 1 137.7 63.8Z" fill="${Y}" stroke-width="2"/>
       <path d="M120 80 V8" stroke-width="2" stroke-dasharray="5 4"/>
       <path d="M48 14 L120 80 L192 14" fill="none" stroke="${R}" stroke-width="4" stroke-linejoin="miter"/>
@@ -68,8 +68,7 @@ function home() {
     m5: `${sunRays(34, 52, 27, 40, 12)}<circle cx="34" cy="52" r="22" fill="${Y}"/>
       <circle cx="150" cy="52" r="40" fill="none" stroke-width="2" stroke-dasharray="4 5"/>
       <circle cx="150" cy="52" r="15" fill="${B}"/><path d="M142 46 q6 -5 11 1 q-3 7 -10 4z M150 60 q6 -3 9 2 q-4 4 -9 1z" fill="${P2}" stroke-width="1.5"/>
-      ${halfMoon(190, 52, 9)}
-      <text x="236" y="106" text-anchor="end" fill="${K}" stroke="none" font-family="SpaceMono, monospace" font-weight="700" font-size="12">NOT TO SCALE</text>`,
+      ${halfMoon(190, 52, 9)}`,
     m6: `<rect x="2" y="2" width="236" height="106" fill="${B}" stroke="none"/>
       <rect x="2" y="62" width="236" height="12" fill="${Y}" stroke="none"/><rect x="2" y="74" width="236" height="14" fill="${R}" stroke="none"/>
       <circle cx="196" cy="70" r="13" fill="${Y}"/>
@@ -85,86 +84,99 @@ function home() {
       <g transform="rotate(-8 200 82)"><rect x="176" y="70" width="50" height="26" fill="${P}" stroke="${R}" stroke-width="3"/><path d="M188 83l6 6 12-12" fill="none" stroke="${R}" stroke-width="3.5"/></g>
       <path d="M26 100 L46 58 L56 63 L36 105Z" fill="${Y}"/><path d="M26 100 L36 105 L24 110Z" fill="${P2}"/><path d="M46 58 L49 52 L59 57 L56 63Z" fill="${R}"/>`,
   };
-  const ICON: Record<string, string> = {
-    exam: `<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="${K}" stroke-width="2.5" stroke-linejoin="miter"><rect x="9" y="7" width="30" height="36" fill="${P}"/><rect x="17" y="3" width="14" height="8" fill="${Y}"/><path d="M14 21l3 3 6-6M14 33l3 3 6-6" fill="none" stroke-width="3"/><path d="M28 21h6M28 33h6" stroke-width="3"/></g></svg>`,
-    review: `<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="${K}" stroke-width="2.5"><rect x="7" y="10" width="34" height="31" fill="${P}"/><rect x="7" y="10" width="34" height="8" fill="${R}"/><path d="M15 5v9M33 5v9" stroke-width="3"/><path d="M31 30a7 7 0 1 1-2-5" fill="none" stroke-width="3"/><path d="M31 21v5h-5" fill="none" stroke-width="3"/></g></svg>`,
-    glossary: `<svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="${K}" stroke-width="2.5" stroke-linejoin="miter"><path d="M5 9h17l2 3v29l-2-2H5z" fill="${B}"/><path d="M43 9H26l-2 3v29l2-2h17z" fill="${P}"/><path d="M29 18h10M29 24h10M29 30h7" stroke-width="2.5"/></g><text x="14" y="29" text-anchor="middle" font-family="Bricolage, sans-serif" font-size="12" font-weight="800" fill="${P}">Aa</text></svg>`,
-  };
   const svgArt = (m: string) => `<svg viewBox="0 0 240 110" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false"><g stroke="${K}" stroke-width="2.5" stroke-linejoin="round">${ART[m] || ''}</g></svg>`;
-  const cover = `<svg viewBox="0 0 360 270" aria-hidden="true" focusable="false"><g stroke="${K}" stroke-width="2.5" stroke-linejoin="round">
-    <circle cx="70" cy="78" r="58" fill="none" stroke="${Y}" stroke-width="6"/>
-    ${sunRays(70, 78, 38, 54, 14)}<circle cx="70" cy="78" r="33" fill="${Y}"/>
-    <path d="M118 74 L262 64" stroke-width="3.5"/>${arrow(258, 64.3, -4)}
-    ${halfMoon(290, 62, 24)}<circle cx="282" cy="72" r="4" fill="none" stroke-width="2"/><circle cx="298" cy="52" r="3" fill="none" stroke-width="2"/>
-    <path d="M282 90 L232 176" stroke-width="3.5"/>${arrow(234, 172.5, 120)}
-    ${eye(216, 204, 1.5)}
-    <g font-family="SpaceMono, monospace" font-weight="700" font-size="12" stroke="none">
-      <rect x="20" y="150" width="70" height="24" fill="${Y}" stroke="${K}" stroke-width="2"/><text x="55" y="166" text-anchor="middle" fill="${K}">SOURCE</text>
-      <rect x="206" y="104" width="148" height="24" fill="${P}" stroke="${K}" stroke-width="2"/><text x="280" y="120" text-anchor="middle" fill="${K}">SECONDARY SOURCE</text>
-      <rect x="258" y="196" width="84" height="24" fill="${K}" stroke="${K}" stroke-width="2"/><text x="300" y="212" text-anchor="middle" fill="${P}">RECEIVER</text>
-      <text x="356" y="264" text-anchor="end" fill="${K}">NOT TO SCALE</text></g></g></svg>`;
-
   const prog = MODULES.map(m => moduleProgress(m.id, (CONTENT[m.id]?.questions || []).map(q => q.id)));
   const started = prog.some(p => p > 0);
   const nextIdx = prog.findIndex(p => p < 1);
-  const entries = MODULES.map((m, i) => {
-    const pc = Math.round(prog[i] * 100), isNext = i === nextIdx, complete = prog[i] >= 1;
-    return el('li', {}, el('a', { class: 'home-entry' + (isNext ? ' home-next' : '') + (complete ? ' home-done' : ''), href: `#/m/${m.id}` },
-      el('span', { class: 'home-n', 'aria-hidden': 'true' }, String(m.n).padStart(2, '0')),
-      el('span', { class: 'home-art', html: svgArt(m.id) }),
-      el('span', { class: 'home-txt' },
-        el('span', { class: 'num' }, `MODULE ${m.n}`),
-        el('h2', {}, m.title),
-        el('span', { class: 'home-topics' }, m.topics)),
-      el('span', { class: 'home-prog' },
-        isNext ? el('span', { class: 'home-stamp home-stamp-next' }, started ? 'Continue here' : 'Start here')
-          : complete ? el('span', { class: 'home-stamp home-stamp-done' }, '✓ Complete') : null,
-        el('span', { class: 'bar' }, el('i', { style: { width: pc + '%' } })),
-        el('span', { class: 'home-pc' }, el('b', {}, pc + '%'), ' complete'))));
-  });
-  const scores = examScores();
-  const missed = missedIds().length;
   const next = nextIdx >= 0 ? MODULES[nextIdx] : null;
-  const cta = next
-    ? el('a', { class: 'home-cta', href: `#/m/${next.id}` }, el('span', { class: 'home-cta-k' }, started ? 'Continue where you left off' : 'Start here'), el('b', {}, `Module ${next.n}: ${next.title}`), el('span', { class: 'home-cta-arrow', 'aria-hidden': 'true' }, '→'))
-    : el('a', { class: 'home-cta', href: '#/exam' }, el('span', { class: 'home-cta-k' }, 'All modules complete'), el('b', {}, 'Try a mock exam'), el('span', { class: 'home-cta-arrow', 'aria-hidden': 'true' }, '→'));
-  const tool = (href: string, code: string, icon: string, title: string, sub: string, extra?: HTMLElement | null) =>
-    el('a', { class: 'home-tool', href },
-      el('span', { class: 'home-tool-stub' }, el('span', { class: 'home-tool-ic', html: icon }), el('span', { class: 'home-tool-code' }, code)),
-      el('span', { class: 'home-tool-t' }, el('b', {}, title), el('span', { class: 'home-tool-sub' }, sub), extra || ''));
+  const cards = MODULES.map((m, i) => {
+    const pc = Math.round(prog[i] * 100);
+    return el('li', {}, el('a', { class: 'home-mod' + (i === nextIdx ? ' next' : ''), href: `#/m/${m.id}` },
+      el('span', { html: svgArt(m.id) }),
+      el('span', { class: 'k' }, el('span', {}, `Module ${m.n}`), pc >= 100 ? el('span', { class: 'ok' }, '✓ Done') : pc > 0 ? el('span', {}, pc + '%') : ''),
+      el('h2', {}, m.title),
+      el('span', { class: 'bar' }, el('i', { style: { width: pc + '%' } }))));
+  });
   shell(
-    el('section', { class: 'home-cover' },
-      el('div', { class: 'home-cover-in' },
-        el('div', { class: 'home-kicker' }, 'Unit exam · 7 modules'),
-        el('h1', { class: 'home-title' }, 'Observing ', el('span', { class: 'home-hl' }, 'light'), ' from the universe'),
-        el('p', { class: 'home-lede' }, 'Seven modules for the unit exam. In each one: try the simulation first, read the key ideas, then answer the questions in full English sentences.'),
-        cta),
-      el('div', { class: 'home-cover-art', html: cover })),
-    el('div', { class: 'home-tools' },
-      tool('#/exam', 'T-1', ICON.exam, 'Mock exam', '8 questions, like the real exam', scores.length ? el('span', { class: 'tag' }, `Best mock exam: ${Math.max(...scores)}/8`) : null),
-      tool('#/review', 'T-2', ICON.review, 'Daily review', `${missed} to fix`),
-      tool('#/glossary', 'T-3', ICON.glossary, 'Glossary', 'Key terms in English, with Spanish')),
-    el('div', { class: 'home-contents-h' }, el('span', {}, 'Contents'), el('span', { class: 'home-contents-n' }, `${MODULES.length} modules`)),
-    el('ol', { class: 'home-list' }, ...entries),
-    el('p', { class: 'small muted', style: { marginTop: '28px' } }, 'Progress is saved in this browser only. ',
+    el('section', { class: 'home-head' },
+      el('h1', {}, 'Light from the universe'),
+      el('p', {}, 'Seven short modules for the exam. Do one page at a time.'),
+      next ? el('a', { class: 'btn primary home-cta', href: `#/m/${next.id}` }, `${started ? 'Continue' : 'Start'}: ${next.title} →`)
+        : el('a', { class: 'btn primary home-cta', href: '#/exam' }, 'All done. Try a mock exam →')),
+    el('ol', { class: 'home-grid' }, ...cards),
+    el('p', { class: 'small muted home-foot' }, 'Progress is saved in this browser only. ',
       el('a', { href: '#/', onclick: (e: Event) => { e.preventDefault(); if (confirm('Erase all progress?')) { resetProgress(); route(); } } }, 'Reset progress')));
 }
 
-function modulePage(id: string) {
-  const m = MODULES.find(x => x.id === id); if (!m) return home();
-  const c = CONTENT[id]; const i = MODULES.indexOf(m);
-  shell(
-    el('div', { class: 'crumb' }, el('a', { href: '#/' }, 'Modules'), ` / Module ${m.n} of ${MODULES.length}`),
-    el('div', { class: 'modhead' }, el('div', { class: 'big', 'aria-hidden': 'true' }, String(m.n).padStart(2, '0')), el('h1', {}, m.title)), el('p', { class: 'lede' }, c?.tagline || m.topics),
-    ...m.sims.map(s => el('section', { class: 'card' }, el('h2', {}, s.title), mountSim(s.id))),
-    c?.ideas.length ? el('section', { class: 'card' }, el('h2', {}, 'Key ideas'), el('div', { class: 'ideas' }, ...c.ideas.map(k => el('div', {}, el('div', {}, el('h3', {}, k.title), el('div', { html: k.body })))))) : el('span'),
-    c?.questions.length ? el('section', { class: 'card' }, el('h2', {}, 'Practice questions'), ...c.questions.map((q, n) => questionView(q, n + 1))) : el('span'),
-    el('div', { class: 'row', style: { justifyContent: 'space-between' } },
-      i > 0 ? el('a', { class: 'btn', href: `#/m/${MODULES[i - 1].id}` }, `← ${MODULES[i - 1].title}`) : el('span'),
-      i < MODULES.length - 1 ? el('a', { class: 'btn', href: `#/m/${MODULES[i + 1].id}` }, `${MODULES[i + 1].title} →`) : el('a', { class: 'btn', href: '#/exam' }, 'Mock exam →')));
+type Step = { kind: 'sim' | 'idea' | 'q'; i: number; done: () => boolean; redo?: () => boolean };
+function moduleSteps(id: string): Step[] {
+  const m = MODULES.find(x => x.id === id)!; const c = CONTENT[id];
+  return [
+    ...m.sims.map((s, i): Step => ({ kind: 'sim', i, done: () => s.taskIds.every(taskDone) })),
+    ...(c?.ideas || []).map((_, i): Step => ({ kind: 'idea', i, done: () => isSeen(`${id}-idea-${i}`) })),
+    ...(c?.questions || []).map((q, i): Step => ({ kind: 'q', i, done: () => answerState(q.id) === 'right', redo: () => answerState(q.id) === 'wrong' })),
+  ];
 }
 
-function simPage(id: string) { const t = MODULES.flatMap(m => m.sims).find(s => s.id === id)?.title || id; shell(el('section', { class: 'card' }, el('h2', {}, t), mountSim(id))); }
+/** A module is a sequence of pages: one activity, one key idea or one question per page, then a summary. */
+function modulePage(id: string, stepArg?: string) {
+  const m = MODULES.find(x => x.id === id); if (!m) return home();
+  const c = CONTENT[id]; const mi = MODULES.indexOf(m);
+  const steps = moduleSteps(id); const N = steps.length;
+  // Without a page number, open the first page that is not finished yet.
+  let n = stepArg === 'done' ? N : stepArg ? Math.max(1, Math.min(N, parseInt(stepArg, 10) || 1)) - 1 : Math.max(0, steps.findIndex(s => !s.done()));
+  const url = (k: number) => `#/m/${id}/${k >= N ? 'done' : k + 1}`;
+  const GROUPS: [Step['kind'], string][] = [['sim', 'Try it'], ['idea', 'Key ideas'], ['q', 'Questions']];
+  const segs: HTMLElement[] = [];
+  const bar = el('nav', { class: 'pg-bar', 'aria-label': 'Pages of this module' }, ...GROUPS.filter(([k]) => steps.some(s => s.kind === k)).map(([k, label]) => {
+    const mine = steps.map((s, idx) => ({ s, idx })).filter(x => x.s.kind === k);
+    return el('div', { class: 'pg-grp', style: `--n:${mine.length}` }, el('span', {}, label),
+      el('div', {}, ...mine.map(({ idx }) => { const b = el('button', { type: 'button', class: 'pg-seg', 'aria-label': `Page ${idx + 1} of ${N}`, onclick: () => { location.hash = url(idx); } }); segs[idx] = b; return b; })));
+  }));
+  const paint = () => segs.forEach((b, idx) => { const s = steps[idx]; b.className = 'pg-seg' + (s.done() ? ' done' : s.redo?.() ? ' redo' : '') + (idx === n ? ' cur' : ''); });
+  paint(); cleanups.push(onProgress(paint));
+  const head = el('div', { class: 'pg-head' }, el('a', { href: '#/' }, '← All modules'), el('b', {}, `Module ${m.n}: ${m.title}`));
+  const nav = (nextLabel = 'Next →') => el('div', { class: 'pg-nav' },
+    n > 0 ? el('a', { class: 'btn', href: url(n - 1) }, '← Back') : el('span'),
+    el('a', { class: 'btn primary', href: url(n + 1) }, nextLabel));
+
+  if (n >= N) {
+    const tasks = m.sims.flatMap(s => s.taskIds); const qs = c?.questions || [];
+    const td = tasks.filter(taskDone).length, qd = qs.filter(q => answerState(q.id) === 'right').length;
+    const first = steps.findIndex(s => !s.done());
+    const nextMod = MODULES[mi + 1];
+    return shell(head, bar, el('div', { class: 'narrow' },
+      el('p', { class: 'pg-kick' }, 'End of the module'),
+      el('h1', { class: 'pg-title' }, first < 0 ? 'Module complete. Well done.' : 'You reached the end.'),
+      el('div', { class: 'pg-sum' },
+        el('div', {}, el('b', {}, `${td} / ${tasks.length}`), 'activity tasks done'),
+        el('div', {}, el('b', {}, `${qd} / ${qs.length}`), 'questions correct')),
+      first >= 0 ? el('p', { class: 'muted' }, 'Grey and orange marks in the bar above show the pages that still need work.') : '',
+      el('div', { class: 'pg-nav' },
+        first >= 0 ? el('a', { class: 'btn', href: url(first) }, 'Go to the first unfinished page') : el('a', { class: 'btn', href: '#/' }, 'All modules'),
+        nextMod ? el('a', { class: 'btn primary', href: `#/m/${nextMod.id}` }, `Next module: ${nextMod.title} →`) : el('a', { class: 'btn primary', href: '#/exam' }, 'Mock exam →'))));
+  }
+
+  const st = steps[n];
+  if (st.kind === 'sim') {
+    const s = m.sims[st.i];
+    return shell(head, bar,
+      el('p', { class: 'pg-kick' }, m.sims.length > 1 ? `Try it · activity ${st.i + 1} of ${m.sims.length}` : 'Try it'),
+      el('h1', { class: 'pg-title' }, s.title), mountSim(s.id), nav());
+  }
+  if (st.kind === 'idea') {
+    const k = c!.ideas[st.i]; markSeen(`${id}-idea-${st.i}`);
+    return shell(head, bar, el('div', { class: 'narrow' },
+      el('p', { class: 'pg-kick' }, `Key idea ${st.i + 1} of ${c!.ideas.length}`),
+      el('h1', { class: 'pg-title' }, k.title), el('div', { class: 'pg-idea', html: k.body }), nav()));
+  }
+  const q = c!.questions[st.i];
+  shell(head, bar, el('div', { class: 'narrow' },
+    el('p', { class: 'pg-kick' }, `Question ${st.i + 1} of ${c!.questions.length}`),
+    questionView(q, st.i + 1), nav(n === N - 1 ? 'Finish →' : 'Next →')));
+}
+
+function simPage(id: string) { const t = MODULES.flatMap(m => m.sims).find(s => s.id === id)?.title || id; shell(el('h1', { class: 'pg-title' }, t), mountSim(id)); }
 
 // Terms whose definitions overlap must not appear as choices for each other.
 const CONFUSE = [['mirror', 'reflector', 'reflection', 'opaque'], ['normal', 'perpendicular'], ['light source', 'natural light source', 'artificial light source', 'star', 'light'], ['celestial object', 'planet', 'star', 'galaxy'], ['light beam', 'light ray', 'straight line'], ['results', 'conclusion', 'hypothesis']];
@@ -222,8 +234,8 @@ function exam() {
 
 function route() {
   cleanups.forEach(f => { try { f(); } catch (e) { console.error(e); } }); cleanups = [];
-  const [, a, b0] = location.hash.split('/'); const b = b0?.split('?')[0];
-  if (a === 'm' && b) modulePage(b); else if (a === 'sim' && b) simPage(b); else if (a === 'glossary') glossary(); else if (a === 'review') review(); else if (a === 'exam') exam(); else home();
+  const [, a, b0, c0] = location.hash.split('/'); const b = b0?.split('?')[0];
+  if (a === 'm' && b) modulePage(b, c0); else if (a === 'sim' && b) simPage(b); else if (a === 'glossary') glossary(); else if (a === 'review') review(); else if (a === 'exam') exam(); else home();
 }
 window.addEventListener('hashchange', route);
 route();
