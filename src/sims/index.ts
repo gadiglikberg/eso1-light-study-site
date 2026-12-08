@@ -1,0 +1,13 @@
+import type { SimMount } from '../types';
+import { mount as lightpath } from './lightpath';
+import { mount as sources } from './sources';
+import { mount as beam } from './beam';
+import { mount as shadow } from './shadow';
+import { mount as materials } from './materials';
+import { mount as mirror } from './mirror';
+import { mount as mirrorPuzzles } from './mirrorPuzzles';
+import { mount as eclipse } from './eclipse';
+import { mount as beaker } from './beaker';
+import { mount as sky } from './sky';
+import { mount as report } from './report';
+export const SIMS: Record<string, SimMount> = { lightpath, sources, beam, shadow, materials, mirror, mirrorPuzzles, eclipse, beaker, sky, report };
