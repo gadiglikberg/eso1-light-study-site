@@ -19,59 +19,65 @@ const TASKS = [
 ] as const;
 
 const CSS = `
-.eclipse-status { --ek: #1d2029; --ekt: #f2efe6; display: flex; flex-wrap: wrap; align-items: stretch; margin: 6px 0 14px; border: 2px solid #55586a; background: #15171e; }
-.eclipse-status.eclipse-s-solar { --ek: #ffcf33; --ekt: #14110f; border-color: #ffcf33; }
-.eclipse-status.eclipse-s-lunar { --ek: #e63b2e; --ekt: #14110f; border-color: #e63b2e; }
-.eclipse-status .eclipse-kind { display: flex; align-items: center; flex: 0 1 auto; padding: 10px 16px; background: var(--ek); color: var(--ekt);
-  font-family: var(--display); font-weight: 800; font-size: 1.45rem; line-height: 1.08; letter-spacing: -.02em; }
-.eclipse-status .eclipse-kind::before { content: ""; flex: none; width: 14px; height: 14px; margin-right: 12px; background: var(--ekt); }
-.eclipse-status.eclipse-s-none .eclipse-kind::before { background: transparent; border: 2px solid #a9a595; }
-.eclipse-detail { flex: 1 1 260px; display: flex; align-items: center; padding: 8px 14px; color: var(--muted); font-size: .95rem; }
-.eclipse-status.eclipse-flip .eclipse-kind { animation: eclipse-flip .14s steps(3, end); }
-@keyframes eclipse-flip { from { transform: translateX(-10px); } to { transform: none; } }
-.eclipse-main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
-.eclipse-cap { display: flex; align-items: stretch; border: 2px solid #55586a; border-bottom: 0; background: #000; min-height: 30px; }
-.eclipse-cap .eclipse-cap-n { flex: none; display: flex; align-items: center; padding: 3px 9px; background: #ffcf33; color: #14110f;
-  font: 700 .74rem/1.2 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
-.sim .eclipse-cap h3 { display: flex; align-items: center; margin: 0; padding: 3px 10px; color: #f2efe6; font: 700 .74rem/1.25 var(--mono); text-transform: uppercase; letter-spacing: .08em; }
-.eclipse-view { height: 520px; cursor: grab; }
+.eclipse-main { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 10px 18px; align-items: start;
+  grid-template-areas: "status ." "view side" "foot side" "ctrls ctrls" "more more"; }
+.eclipse-status { grid-area: status; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; min-height: 1.6em; }
+.eclipse-kind { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; color: var(--ink); }
+.eclipse-kind::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #6b6e80; }
+.eclipse-s-solar .eclipse-kind::before { background: #ffcf33; }
+.eclipse-s-lunar .eclipse-kind::before { background: #d9774a; }
+.eclipse-detail { color: var(--muted); font-size: .95rem; }
+.eclipse-viewbox { grid-area: view; min-width: 0; }
+.eclipse-view { height: 500px; cursor: grab; }
 .eclipse-view:active { cursor: grabbing; }
 .eclipse-view canvas { display: block; }
 .eclipse-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.eclipse-labels span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 700 12px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em;
-  color: #f2efe6; background: #000; border: 2px solid #55586a; padding: 4px 6px 3px; }
-.eclipse-labels span.eclipse-l-place { color: #14110f; background: #ffcf33; border-color: #14110f; }
-.eclipse-labels span.eclipse-l-faint { color: #a9a595; background: #0b0c10; border-color: #3b3d47; }
-.eclipse-labels span.eclipse-l-full { color: #f2efe6; border-color: #3b3d47; border-left: 10px solid #6a4fd8; }
-.eclipse-corner, .eclipse-hint { position: absolute; bottom: 8px; pointer-events: none; padding: 4px 7px 3px; background: #000; border: 2px solid #3b3d47; }
-.eclipse-corner { right: 8px; top: 8px; bottom: auto; font: 700 12px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: #a9a595; }
-.eclipse-hint { left: 8px; max-width: calc(100% - 150px); font-size: 13px; line-height: 1.3; color: #f2efe6; }
+.eclipse-labels span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 13px/1 var(--font); color: #f2efe6;
+  background: rgba(8,10,16,.62); border-radius: 4px; padding: 4px 6px; }
 .eclipse-nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: var(--muted); }
-.eclipse-side { display: grid; gap: 16px; }
-.eclipse-inset .stage { border-radius: 0; }
-.eclipse-inset .readout { display: block; margin-top: -2px; padding: 7px 10px; font-size: .86rem; line-height: 1.35; }
-.eclipse-inset .small { margin-top: 6px; }
-.eclipse-cams { display: flex; flex-wrap: wrap; gap: 0; margin-top: -2px; padding: 0 2px 2px 0; }
-.sim .eclipse-cams button { margin: 0 -2px -2px 0; min-height: 44px; padding: 6px 14px; font-size: .9rem; }
-.eclipse-tip { margin-top: 10px; min-height: 1.5em; }
-.eclipse-tip:not(:empty) { border-left: 6px solid #ffcf33; padding: 2px 0 2px 10px; color: var(--ink); }
-.eclipse-ctrls { align-items: end; }
+.eclipse-foot { grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0; color: var(--muted); font-size: .88rem; }
+.eclipse-cams { display: flex; gap: 6px; }
+.sim .eclipse-cams button { padding: 4px 12px; font-size: .85rem; min-height: 36px; }
+.eclipse-side { grid-area: side; display: grid; gap: 14px; }
+.eclipse-inset { min-width: 0; }
+.eclipse-cap { margin: 6px 0 0; font-size: .9rem; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.eclipse-read { margin: 2px 0 0; font-size: .88rem; color: var(--muted); line-height: 1.3; }
+.eclipse-ctrls { grid-area: ctrls; align-items: end; margin: 6px 0 0; }
 .eclipse-ctrls .ctl { flex: 1 1 200px; }
 .eclipse-ctrls .eclipse-btns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .eclipse-ctrls .eclipse-btns button { min-height: 44px; }
+.eclipse-main > details.more { grid-area: more; margin: 0; }
+.eclipse-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sim .eclipse-more button { padding: 6px 12px; font-size: .9rem; }
 @media (max-width: 860px) {
-  .eclipse-main { grid-template-columns: 1fr; }
-  .eclipse-view { height: 360px; }
-  .eclipse-hint { bottom: auto; top: 8px; max-width: calc(100% - 16px); }
-  .eclipse-corner { top: auto; bottom: 8px; }
-  .eclipse-side { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+  .eclipse-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "status" "view" "foot" "ctrls" "side" "more"; }
+  .eclipse-view { height: 380px; }
+  .eclipse-side { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 }
-@media (max-width: 420px) {
-  .eclipse-view { height: 340px; }
-  .eclipse-status .eclipse-kind { font-size: 1.25rem; padding: 9px 12px; flex-basis: 100%; }
-}
-@media (prefers-reduced-motion: reduce) { .eclipse-status.eclipse-flip .eclipse-kind { animation: none; } }
+@media (max-width: 420px) { .eclipse-view { height: 340px; } }
 `;
+
+/** The one status line: colour of the dot, short name, and a short reason only while an eclipse happens. */
+function statusLine(A: Analysis): ['solar' | 'lunar' | 'none', string, string] {
+  const g = A.ground;
+  const SOLAR: Partial<Record<Analysis['kind'], [string, string, string]>> = { // name, word for your place, reason
+    'total-solar': ['Total solar eclipse', 'total', 'The Moon\'s full shadow touches the Earth.'],
+    'ring': ['Ring-shaped solar eclipse', 'ring-shaped', 'The Moon is far away, so it looks smaller than the Sun.'],
+    'partial-solar': ['Partial solar eclipse', 'partial', 'The Moon hides part of the Sun.'],
+  };
+  const s = SOLAR[A.kind];
+  if (s) {
+    // what your place sees, if anything
+    const here: Analysis['kind'] | null = A.placeHidden >= 0.999 ? 'total-solar'
+      : A.placeHidden > 0.005 && g.moonR < g.sunR && g.sep + g.moonR <= g.sunR ? 'ring'
+      : A.placeHidden > 0.005 ? 'partial-solar' : null;
+    if (here === A.kind) return ['solar', s[0] + ' at your place', s[2]];
+    return ['solar', s[0] + ' on Earth', here ? `Your place sees a ${SOLAR[here]![1]} eclipse.` : s[2]];
+  }
+  if (A.kind === 'total-lunar') return ['lunar', 'Total lunar eclipse', 'The Moon is in the Earth\'s full shadow.'];
+  if (A.kind === 'partial-lunar') return ['lunar', 'Partial lunar eclipse', 'Part of the Moon is in the Earth\'s full shadow.'];
+  return ['none', 'No eclipse', ''];
+}
 
 /** Optional state in the address, e.g. #/sim/eclipse?phase=0&node=0&dist=5.8 (or #/sim/eclipse/phase=0&node=0). */
 function hashParams(): URLSearchParams {
@@ -95,53 +101,53 @@ export const mount: SimMount = (root, ctx) => {
   let cones = q.get('cones') === '1';
 
   // ---------- layout ----------
-  root.append(el('p', {}, 'Move the Moon around its orbit and change the time of year. Put the Sun, the Moon and the Earth in a line to make eclipses.'));
   const kind = el('span', { class: 'eclipse-kind' });
   const detail = el('span', { class: 'eclipse-detail' });
-  const status = el('div', { class: 'eclipse-status', 'aria-live': 'polite' }, kind, detail);
-  root.append(status);
-  /** Instrument caption bar above a view: a yellow number block and a mono title. */
-  const cap = (n: string, title: string) => el('div', { class: 'eclipse-cap' }, el('span', { class: 'eclipse-cap-n' }, n), el('h3', {}, title));
+  const status = el('p', { class: 'eclipse-status eclipse-s-none', 'aria-live': 'polite' }, kind, detail);
 
   const view = el('div', { class: 'stage eclipse-view' });
   const labelBox = el('div', { class: 'eclipse-labels' });
-  const mk = (t: string, cls = '') => { const s = el('span', { class: cls }, t); labelBox.append(s); return s; };
-  const labels: Labels = { sun: mk('Sun'), earth: mk('Earth'), moon: mk('Moon'), place: mk('Your place', 'eclipse-l-place'),
-    plane: mk('Plane of the Earth\'s orbit', 'eclipse-l-faint'), full: mk('Full shadow', 'eclipse-l-full'), partial: mk('Partial shadow', 'eclipse-l-faint') };
-  view.append(labelBox, el('div', { class: 'eclipse-corner', 'data-label-obstacle': '' }, 'Not to scale'), el('div', { class: 'eclipse-hint', 'data-label-obstacle': '' }, 'Drag to turn. Click the Earth to choose your place.'));
+  const mk = (t: string) => { const s = el('span', {}, t); labelBox.append(s); return s; };
+  const labels: Labels = { sun: mk('Sun'), earth: mk('Earth'), moon: mk('Moon'), place: mk('Your place') };
+  view.append(labelBox);
 
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const HINT = `Not to scale. Drag to turn. ${coarse ? 'Tap' : 'Click'} Earth to choose your place.`;
+  const footText = el('span', {}, HINT);
   const cams = el('div', { class: 'eclipse-cams' });
-  const tip = el('div', { class: 'small muted eclipse-tip' });
-  const left = el('div', {}, cap('3D model', 'Sun, Earth and Moon'), view, cams, tip);
+  const foot = el('p', { class: 'eclipse-foot' }, footText, cams);
 
-  const groundBox = el('div', { class: 'eclipse-inset' }, cap('View 01', 'From your place on Earth'));
-  const groundStage = stage2d(groundBox, 1.45, 240);
-  const groundRead = el('div', { class: 'readout' });
-  groundBox.append(groundRead);
-  const phaseBox = el('div', { class: 'eclipse-inset' }, cap('View 02', 'The Moon seen from Earth'));
-  const phaseStage = stage2d(phaseBox, 1.45, 240);
-  const phaseRead = el('div', { class: 'readout' });
-  phaseBox.append(phaseRead, el('div', { class: 'small muted' }, 'Seen from the northern half of the Earth, like Spain.'));
+  const narrowSide = (root.clientWidth || 800) < 600;
+  const groundBox = el('div', { class: 'eclipse-inset' });
+  const groundStage = stage2d(groundBox, narrowSide ? 1.2 : 1.45, 220);
+  const groundRead = el('p', { class: 'eclipse-read' });
+  groundBox.append(el('p', { class: 'eclipse-cap' }, 'From your place on Earth'), groundRead);
+  const phaseBox = el('div', { class: 'eclipse-inset' });
+  const phaseStage = stage2d(phaseBox, narrowSide ? 1.2 : 1.45, 220);
+  const phaseRead = el('p', { class: 'eclipse-read' });
+  phaseBox.append(el('p', { class: 'eclipse-cap' }, 'The Moon seen from Earth'), phaseRead);
   const side = el('div', { class: 'eclipse-side' }, groundBox, phaseBox);
-  root.append(el('div', { class: 'eclipse-main' }, left, side));
+
+  function hideHint() { footText.textContent = 'Not to scale.'; }
 
   // ---------- controls ----------
-  const stopPlay = () => { if (playing) { playing = false; playBtn.textContent = 'Play'; playBtn.classList.remove('on'); } };
+  const stopPlay = () => { if (playing) { playing = false; playBtn.textContent = 'Play'; } };
   const phaseS = slider('Moon position in its orbit', 0, 360, Math.round(st.phase), 1, v => { stopPlay(); st.phase = v; update(); }, v => phaseName(v));
   const nodeS = slider('Time of year', 0, 360, Math.round(st.node), 1, v => { stopPlay(); st.node = v; update(); }, v => seasonWord(v, st.tilt));
   const distS = slider('Moon distance', 5.6, 7.2, st.dist, 0.05, v => { stopPlay(); st.dist = v; update(); }, v => distWord(v));
   const tiltT = toggle('Tilt of the Moon\'s orbit', st.tilt, v => { st.tilt = v; nodeS.set(nodeS.get()); update(); });
-  const conesT = toggle('Show shadow cones', cones, v => { cones = v; scene?.setCones(v); });
+  const conesT = toggle('Show shadows', cones, v => { cones = v; scene?.setCones(v); });
   const playBtn = el('button', { type: 'button', class: 'primary' }, 'Play');
   playBtn.addEventListener('click', () => { playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; });
   const resetPlace = el('button', { type: 'button' }, 'Place facing the Sun');
   resetPlace.addEventListener('click', () => { setPlace([-1, 0, 0]); });
-  root.append(el('div', { class: 'controls eclipse-ctrls' }, phaseS.el, nodeS.el, distS.el,
-    el('div', { class: 'eclipse-btns' }, playBtn, tiltT.el, conesT.el, resetPlace)));
+  const ctrls = el('div', { class: 'controls eclipse-ctrls' }, phaseS.el, nodeS.el, distS.el, el('div', { class: 'eclipse-btns' }, playBtn, conesT.el));
+  const moreBox = el('div', { class: 'eclipse-more' });
+  const more = el('details', { class: 'more' }, el('summary', {}, 'More controls'), moreBox);
 
+  root.append(el('div', { class: 'eclipse-main' }, status, el('div', { class: 'eclipse-viewbox' }, view), foot, ctrls, side, more));
   const tasks = taskList(ctx, TASKS.map(t => ({ ...t })));
   root.append(tasks.el);
-  root.append(el('p', { class: 'note small' }, 'Not to scale. Sizes, distances and the tilt of the Moon\'s orbit are changed so you can see them. The real tilt is small, about 5 degrees. Even so, most new Moons pass above or below the Sun.'));
 
   // ---------- 3D scene ----------
   let scene: EclipseScene | null = null;
@@ -150,16 +156,20 @@ export const mount: SimMount = (root, ctx) => {
     if (!hasGL) throw new Error('no WebGL 2');
     scene = new EclipseScene(view, labels);
     scene.setCones(cones);
+    scene.controls.addEventListener('start', hideHint);
   } catch (e) {
     scene = null;
-    labelBox.remove(); view.querySelector('.eclipse-hint')?.remove(); cams.remove();
+    labelBox.remove(); cams.remove(); footText.textContent = 'Not to scale.';
     view.append(el('div', { class: 'eclipse-nogl' }, 'This browser cannot show 3D graphics (WebGL is off or not available). The two small views and the controls still work.'));
   }
-  const presets: [CamPreset, string][] = [['default', 'Overview'], ['side', 'Side view'], ['top', 'Top view'], ['close', 'Close to Earth'], ['moon', 'Close to the Moon']];
-  let camNow: CamPreset = 'default';
-  const camBtns = presets.map(([p, label]) => el('button', { type: 'button', onclick: () => { camNow = p; scene?.setPreset(p); camBtns.forEach((b, i) => b.classList.toggle('on', presets[i][0] === p)); updateTip(); } }, label));
+  // Two camera views stay in sight; the others are under "More controls".
+  const presets: [CamPreset, string][] = [['default', 'Overview'], ['close', 'Close to Earth'], ['side', 'Side view'], ['top', 'Top view'], ['moon', 'Close to the Moon']];
+  const camBtns = presets.map(([p, label]) => el('button', { type: 'button', onclick: () => setCam(p) }, label));
+  const setCam = (p: CamPreset, animate = true) => { scene?.setPreset(p, animate); camBtns.forEach((b, i) => b.classList.toggle('on', presets[i][0] === p)); };
   camBtns[0].classList.add('on');
-  cams.append(...camBtns);
+  cams.append(camBtns[0], camBtns[1]);
+  if (scene) moreBox.append(...camBtns.slice(2));
+  moreBox.append(tiltT.el, resetPlace);
   const cam = q.get('cam') as CamPreset | null;
 
   const ro = new ResizeObserver(() => { if (scene) scene.resize(view.clientWidth || 600, view.clientHeight || 400); });
@@ -174,7 +184,7 @@ export const mount: SimMount = (root, ctx) => {
     const p = pointerPos(e, canvas);
     downAt = { x: p.x, y: p.y, t: performance.now() };
     if (scene.hitMoon(p.x, p.y)) {
-      draggingMoon = true; scene.controls.enabled = false; stopPlay();
+      draggingMoon = true; scene.controls.enabled = false; stopPlay(); hideHint();
       canvas.setPointerCapture(e.pointerId); e.preventDefault();
     }
   };
@@ -220,28 +230,13 @@ export const mount: SimMount = (root, ctx) => {
   function update() {
     A = analyse(st);
     scene?.setState(st.phase, st.node, st.tilt, st.dist);
-    kind.textContent = A.status;
-    kind.className = 'eclipse-kind' + (A.kind === 'total-solar' || A.kind === 'ring' || A.kind === 'partial-solar' ? ' hot' : A.kind.endsWith('lunar') && !A.kind.startsWith('miss') ? ' red' : '');
-    // the banner's colour block: yellow = solar, red = lunar, neutral = none; it flips in when the kind changes
-    const sk = kind.classList.contains('hot') ? 'solar' : kind.classList.contains('red') ? 'lunar' : 'none';
-    if (!status.classList.contains('eclipse-s-' + sk)) {
-      status.className = 'eclipse-status eclipse-s-' + sk;
-      void status.offsetWidth; status.classList.add('eclipse-flip');
-    }
-    detail.textContent = A.detail;
+    const [sk, line, why] = statusLine(A);
+    kind.textContent = line; detail.textContent = why;
+    status.className = 'eclipse-status eclipse-s-' + sk;
     const g = A.ground;
-    groundRead.textContent = g.sunAlt < -g.sunR ? 'Sun hidden: the Sun is below the horizon' : `Sun hidden: ${pct(A.placeHidden)}%`;
-    const lit = Math.round(moonLitFraction(st.phase) * 100);
-    phaseRead.textContent = `${phaseName(st.phase)}. Lit part we see: ${lit}%` + (A.lunar > 0.005 ? `. Sunlight blocked by the Earth: ${pct(A.lunar)}%` : '');
+    groundRead.textContent = g.sunAlt < -g.sunR ? 'Night: the Sun is down' : `Sun hidden: ${pct(A.placeHidden)}%`;
+    phaseRead.textContent = A.lunar > 0.005 ? `In the Earth's shadow: ${pct(A.lunar)}%` : `Lit part we see: ${Math.round(moonLitFraction(st.phase) * 100)}%`;
     insetDirty = true;
-    updateTip();
-  }
-  function updateTip() {
-    if (!scene) { tip.textContent = ''; return; }
-    const solar = A.kind === 'total-solar' || A.kind === 'ring' || A.kind === 'partial-solar';
-    const lunarK = A.kind === 'total-lunar' || A.kind === 'partial-lunar';
-    tip.textContent = solar && camNow !== 'close' ? 'Tip: press "Close to Earth" to see the Moon\'s shadow on the Earth.'
-      : lunarK && camNow !== 'moon' ? 'Tip: press "Close to the Moon" to see the Moon in the Earth\'s shadow.' : '';
   }
   const redrawInsets = () => {
     drawGround(groundStage.ctx, groundStage.w, groundStage.h, A.ground);
@@ -251,7 +246,7 @@ export const mount: SimMount = (root, ctx) => {
   phaseStage.onResize(() => (insetDirty = true));
   update();
   whenFontsReady(() => (insetDirty = true));
-  if (scene && cam && cam in { default: 1, side: 1, top: 1, close: 1, moon: 1 }) { camNow = cam; scene.setPreset(cam, false); updateTip(); camBtns.forEach((b, i) => b.classList.toggle('on', presets[i][0] === cam)); }
+  if (scene && cam && cam in { default: 1, side: 1, top: 1, close: 1, moon: 1 }) setCam(cam, false);
   redrawInsets(); insetDirty = false;
 
   // ---------- loop: play, render, tasks ----------

@@ -73,26 +73,29 @@ export function colourName(c: V3): string {
   return 'purple';
 }
 
-// ---- Canvas print style (shared by the sky, beaker and eclipse canvases) ----
+// ---- Canvas labels (shared by the sky, beaker and eclipse canvases) ----
+// Plain small labels: light text on a subtle dark backing with 4 px corners, sentence case (docs/DESIGN.md).
 export type TagKind = 'dark' | 'yellow' | 'muted' | 'red';
-const TAG: Record<TagKind, [string, string, string]> = { // fill, border, text
-  dark: ['#000000', '#55586a', '#f2efe6'], yellow: ['#ffcf33', '#14110f', '#14110f'],
-  muted: ['#0b0c10', '#3b3d47', '#a9a595'], red: ['#000000', '#ff6f61', '#ff6f61'],
+const TAG: Record<TagKind, [string, string]> = { // backing, text
+  dark: ['rgba(8,10,16,0.62)', '#f2efe6'], yellow: ['rgba(8,10,16,0.62)', '#f2efe6'],
+  muted: ['rgba(8,10,16,0.5)', '#c9c5b8'], red: ['rgba(8,10,16,0.62)', '#ff8a7e'],
 };
-export const MONO = '700 12px SpaceMono, "Courier New", monospace';
-/** A square label tag on a canvas: solid rectangle, 2 px border, mono uppercase text (docs/DESIGN.md).
- *  (x, y) is the anchor; align/base say which point of the tag sits there. Returns the tag box. */
+export const LABEL_FONT = '600 13px Atkinson, Verdana, sans-serif';
+/** Kept for older callers; labels no longer use a mono face. */
+export const MONO = LABEL_FONT;
+/** A small label on a canvas. (x, y) is the anchor; align/base say which point of the label sits there.
+ *  Returns the label box. */
 type TagOpts = { align?: 'left' | 'center' | 'right'; base?: 'top' | 'middle' | 'bottom'; kind?: TagKind; font?: string; upper?: boolean };
 function tagSetup(c: CanvasRenderingContext2D, text: string, o: TagOpts) {
-  const font = o.font ?? MONO;
-  const t = o.upper === false ? text : text.toUpperCase();
-  const size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '12');
+  const font = o.font ?? LABEL_FONT;
+  const t = o.upper ? text.toUpperCase() : text;
+  const size = parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '13');
   c.font = font; c.textAlign = 'left'; c.textBaseline = 'middle';
   const ls = c as CanvasRenderingContext2D & { letterSpacing?: string };
-  if ('letterSpacing' in c) ls.letterSpacing = o.upper === false ? '0px' : '0.8px';
-  return { t, padX: 7, h: Math.round(size + 11), w: Math.ceil(c.measureText(t).width + 14) };
+  if ('letterSpacing' in c) ls.letterSpacing = '0px';
+  return { t, padX: 6, h: Math.round(size + 9), w: Math.ceil(c.measureText(t).width + 12) };
 }
-/** Width and height a tag would take, without drawing it. */
+/** Width and height a label would take, without drawing it. */
 export function tagSize(c: CanvasRenderingContext2D, text: string, o: TagOpts = {}) {
   c.save(); const { w, h } = tagSetup(c, text, o); c.restore(); return { w, h };
 }
@@ -102,9 +105,10 @@ export function canvasTag(c: CanvasRenderingContext2D, text: string, x: number, 
   const { t, padX, h, w } = tagSetup(c, text, o);
   const left = Math.round(o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x);
   const top = Math.round(o.base === 'top' ? y : o.base === 'bottom' ? y - h : y - h / 2);
-  c.fillStyle = kind[0]; c.fillRect(left, top, w, h);
-  c.strokeStyle = kind[1]; c.lineWidth = 2; c.strokeRect(left + 1, top + 1, w - 2, h - 2);
-  c.fillStyle = kind[2]; c.fillText(t, left + padX, top + h / 2 + 1);
+  c.fillStyle = kind[0]; c.beginPath();
+  if (c.roundRect) c.roundRect(left, top, w, h, 4); else c.rect(left, top, w, h);
+  c.fill();
+  c.fillStyle = kind[1]; c.fillText(t, left + padX, top + h / 2 + 1);
   c.restore();
   return { x: left, y: top, w, h };
 }
@@ -112,5 +116,5 @@ export function canvasTag(c: CanvasRenderingContext2D, text: string, x: number, 
 export function whenFontsReady(f: () => void) {
   const fs = typeof document !== 'undefined' ? document.fonts : undefined;
   if (!fs) return;
-  Promise.all(['700 12px SpaceMono', '800 18px Bricolage', '14px Atkinson'].map(x => fs.load(x).catch(() => []))).then(() => f(), () => {});
+  Promise.all(['600 13px Atkinson', '14px Atkinson'].map(x => fs.load(x).catch(() => []))).then(() => f(), () => {});
 }

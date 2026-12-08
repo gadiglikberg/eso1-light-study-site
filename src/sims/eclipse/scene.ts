@@ -21,7 +21,8 @@ const PRESETS: Record<CamPreset, { pos: [number, number, number]; target: [numbe
   moon: { pos: [0, 0, 0], target: [0, 0, 0] }, // computed from the Moon's position
 };
 
-export type Labels = Record<'sun' | 'earth' | 'moon' | 'place' | 'plane' | 'full' | 'partial', HTMLElement>;
+/** Plain labels drawn over the 3D view: only the Sun, the Earth, the Moon and your place. */
+export type Labels = Record<'sun' | 'earth' | 'moon' | 'place', HTMLElement>;
 
 export class EclipseScene {
   renderer: THREE.WebGLRenderer;
@@ -184,7 +185,7 @@ export class EclipseScene {
     this.camera.aspect = w / h;
     // keep the whole scene in view on tall, narrow screens
     const narrow = w / h < 1.15;
-    this.camera.fov = narrow ? 58 : 46;
+    this.camera.fov = narrow ? 50 : 46;
     this.camera.updateProjectionMatrix();
     if (narrow !== this.narrow) { this.narrow = narrow; if (!this.touched) this.setPreset(this.preset, false); }
     this.orbitMat.resolution.set(w, h);
@@ -196,7 +197,7 @@ export class EclipseScene {
     this.preset = p;
     let to = new THREE.Vector3(...pr.pos), tt = new THREE.Vector3(...pr.target);
     // tall, narrow screens (phones): step back so the Sun, the Moon and the Earth all fit
-    if (this.narrow && (p === 'default' || p === 'side' || p === 'top')) { tt.x += 1.2; if (p !== 'top') tt.y += 0.8; to.sub(tt).multiplyScalar(p === 'top' ? 1.15 : 1.3).add(tt); }
+    if (this.narrow && (p === 'default' || p === 'side' || p === 'top')) { tt.x += 0.2; if (p !== 'top') tt.y += 0.8; to.sub(tt).multiplyScalar(p === 'top' ? 1.1 : 1.12).add(tt); }
     this.follow = p === 'moon';
     if (p === 'moon') {
       // stand a little way from the Moon on the Earth's side, slightly above and to the side
@@ -327,11 +328,10 @@ export class EclipseScene {
     const vis = show && q.z < 1 && q.x > -1.1 && q.x < 1.1 && q.y > -1.1 && q.y < 1.1;
     this.queue.push({ el, x: ((q.x + 1) / 2) * this.w + dx, y: ((1 - q.y) / 2) * this.h + dy, vis });
   }
-  /** Place the queued labels. The labels are solid tags, so a later one that would cover an earlier one
-   *  is moved up or down until it is clear. */
+  /** Place the queued labels. A later label that would cover an earlier one is moved up or down until it is clear. */
   private placeLabels() {
     const done: { x: number; y: number; w: number; h: number }[] = [];
-    // fixed tags in the view (hint, "Not to scale") are obstacles too
+    // anything marked as an obstacle in the view is avoided too
     const hr = this.canvasHost.getBoundingClientRect();
     this.canvasHost.querySelectorAll<HTMLElement>('[data-label-obstacle]').forEach(o => {
       const r = o.getBoundingClientRect();
@@ -342,7 +342,7 @@ export class EclipseScene {
       if (!l.vis) continue;
       let sz = this.lsize.get(l.el);
       if (!sz) { sz = { w: l.el.offsetWidth, h: l.el.offsetHeight }; if (sz.w) this.lsize.set(l.el, sz); }
-      // keep the whole tag inside the view (narrow phone screens)
+      // keep the whole label inside the view (narrow phone screens)
       l.x = Math.min(Math.max(l.x, sz.w / 2 + 4), this.w - sz.w / 2 - 4);
       let y = l.y;
       for (let it = 0; it < 8; it++) {
@@ -372,7 +372,6 @@ export class EclipseScene {
     this.renderer.render(this.scene, this.camera);
     // labels
     const L = this.labels, cam = this.camera;
-    const lift = (p: THREE.Vector3, r: number) => p.clone().add(new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).multiplyScalar(r));
     // pixel radius of a ball on screen, so labels sit just above it
     const pxR = (p: THREE.Vector3, r: number) => (r / Math.max(1e-6, p.distanceTo(cam.position)) / Math.tan((cam.fov * D2R) / 2)) * (this.h / 2);
     const sunP = v3(SUN).normalize().multiplyScalar(SUN_SHOW);
@@ -384,12 +383,8 @@ export class EclipseScene {
     const pc = new THREE.Vector3().project(cam), pp = this.placeDir.clone().multiplyScalar(ECL.earthR + 0.17).project(cam);
     let ox = (pp.x - pc.x) * this.w, oy = -(pp.y - pc.y) * this.h; const ol = Math.hypot(ox, oy);
     if (ol < 1e-3) { ox = 0; oy = 1; } else { ox /= ol; oy /= ol; }
-    this.project(this.placeDir.clone().multiplyScalar(ECL.earthR + 0.17), L.place, placeVisible, oy * 20, ox * 64); // the square tag is wider than the old text
-    this.project(new THREE.Vector3(1.5, 0, 10.6), L.plane);
-    const mc = shadowCones(this.moonPos, ECL.moonR);
-    const ax = v3(mc.axis);
-    this.project(this.moon.position.clone().addScaledVector(ax, Math.min(mc.umbraLen, this.moon.position.length()) * 0.55), L.full, this.showCones);
-    this.project(this.moon.position.clone().addScaledVector(ax, this.moon.position.length() * 0.6).add(lift(new THREE.Vector3(), 0.9)), L.partial, this.showCones);
+    const pw = (this.lsize.get(L.place)?.w ?? 70) / 2 + 8;
+    this.project(this.placeDir.clone().multiplyScalar(ECL.earthR + 0.17), L.place, placeVisible, oy * 18, ox * pw);
     this.placeLabels();
   }
 
