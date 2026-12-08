@@ -26,16 +26,14 @@ const words = (a: number) => (a === 0 ? 'none' : a < 20 ? 'very little' : a < 45
 
 export const mount: SimMount = (root, ctx) => {
   addStyle('beaker', `
-    .beaker-read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 12px 0; }
-    .beaker-read .readout { display: block; min-width: 0; margin-left: -2px; padding: 8px 12px 10px; font-size: .74rem; line-height: 1.3;
-      text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-    .beaker-read .readout:first-child { margin-left: 0; border-color: var(--accent); position: relative; }
-    .beaker-read .readout b { display: block; margin-top: 6px; font-family: var(--display); font-weight: 800; font-size: 2.3rem; line-height: 1;
-      letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
-    .beaker-read .readout:first-child b { color: var(--accent); }
-    .beaker-presets { gap: 0; padding: 0 2px 2px 0; }
-    .sim .beaker-presets button { margin: 0 -2px -2px 0; min-height: 44px; padding: 6px 14px; }
-    @media (max-width: 600px) { .beaker-read .readout { padding: 6px 8px 8px; font-size: .68rem; letter-spacing: .03em; } .beaker-read .readout b { font-size: 1.7rem; } }
+    .beaker-ctrls { align-items: end; }
+    .beaker-ctrls .ctl { flex: 1 1 260px; max-width: 360px; }
+    .beaker-read { margin: 0; color: var(--ink); padding-bottom: 6px; }
+    .beaker-read span + span::before { content: "·"; margin: 0 10px; color: var(--muted); }
+    .beaker-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .sim .beaker-more button { padding: 6px 12px; font-size: .9rem; }
+    .beaker-note { margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
+    @media (max-width: 600px) { .beaker-ctrls .ctl { max-width: none; } .beaker-read span { display: block; } .beaker-read span + span::before { content: none; } }
   `);
   const tl = taskList(ctx, TASKS);
 
@@ -45,25 +43,20 @@ export const mount: SimMount = (root, ctx) => {
   let mu = talcToMu(amount);
   let showRays = param('rays') === '1';
 
-  root.append(el('p', {}, 'A torch shines up through a beaker of water in a dark room. Add talc and watch where the light goes.'));
+  const narrow = (root.clientWidth || 600) < 560;
+  const stage = stage2d(root, narrow ? 1 : 16 / 9, 520);
+  const c = stage.ctx;
 
   const sl = slider('Amount of talc', 0, 100, amount, 1, v => setAmount(v, false), words);
   const presetBtns = [
     { label: 'No talc', v: 0 }, { label: 'A little talc', v: 25 }, { label: 'A lot of talc', v: 100 },
   ].map(p => el('button', { type: 'button', 'data-talc': p.v, class: 'beaker-preset', onclick: () => setAmount(p.v, true) }, p.label));
-  const raysT = toggle('Show light rays (model)', showRays, v => { showRays = v; rays.length = 0; });
-  root.append(el('div', { class: 'controls' }, sl.el, el('div', { class: 'row beaker-presets' }, ...presetBtns), raysT.el));
-
-  const narrow = (root.clientWidth || 600) < 560;
-  const stage = stage2d(root, narrow ? 1 : 16 / 9, 520);
-  const c = stage.ctx;
-
-  const rCeil = el('b', {}, '...'), rSide = el('b', {}, '...'), rDown = el('b', {}, '...');
-  root.append(el('div', { class: 'beaker-read' },
-    el('span', { class: 'readout' }, 'Light reaching the ceiling: ', rCeil),
-    el('span', { class: 'readout' }, 'Light scattered sideways: ', rSide),
-    el('span', { class: 'readout' }, 'Light sent back down: ', rDown)));
-  root.append(el('p', { class: 'note' }, 'With no talc, the light goes straight up to the ceiling. With talc, the light does not disappear: the talc sends it in many directions. This is diffusion (scattering). Air does the same to sunlight, which is why the sky is bright.'));
+  const raysT = toggle('Show light rays', showRays, v => { showRays = v; rays.length = 0; });
+  const rCeil = el('b', {}, '...'), rElse = el('b', {}, '...');
+  root.append(el('div', { class: 'controls beaker-ctrls' }, sl.el,
+    el('p', { class: 'beaker-read' }, el('span', {}, 'Light reaching the ceiling: ', rCeil), el('span', {}, 'Scattered other ways: ', rElse))));
+  root.append(el('details', { class: 'more' }, el('summary', {}, 'More controls'), el('div', { class: 'beaker-more' }, raysT.el, ...presetBtns)));
+  root.append(el('p', { class: 'beaker-note' }, 'Talc does not destroy light. It scatters it. Not to scale.'));
   root.append(tl.el);
 
   // ---- state ----
@@ -75,7 +68,7 @@ export const mount: SimMount = (root, ctx) => {
   let okSince: Record<string, number> = {};
   type Ray = { pts: number[]; cum: number[]; t: number; total: number };
   const rays: Ray[] = []; let lastRay = 0;
-  type Speck = { x: number; y: number; r: number; ph: number };
+  type Speck = { x: number; y: number; r: number };
   let specks: Speck[] = [];
   const glow = document.createElement('canvas'); const g = glow.getContext('2d')!;
   // Smooth glow: how much scattered light each small cell of water sends towards us (talc x light passing).
@@ -98,12 +91,12 @@ export const mount: SimMount = (root, ctx) => {
   function makeSpecks() {
     const n = Math.round(amount * 2.6);
     const r = seeded(99);
-    specks = Array.from({ length: n }, () => ({ x: (r() - 0.5) * GEOM.w * 0.96, y: r() * GEOM.h * 0.98, r: 0.6 + r() * 0.9, ph: r() * 6.28 }));
+    specks = Array.from({ length: n }, () => ({ x: (r() - 0.5) * GEOM.w * 0.96, y: r() * GEOM.h * 0.98, r: 0.6 + r() * 0.9 }));
   }
   function resetStats() {
     ringN = 0; ringI = 0; counts.fill(0); ceil.fill(0); field.fill(0); okSince = {}; rays.length = 0;
     g.clearRect(0, 0, glow.width, glow.height);
-    rCeil.textContent = rSide.textContent = rDown.textContent = '...';
+    rCeil.textContent = rElse.textContent = '...';
   }
   function setAmount(v: number, fromPreset: boolean) {
     amount = v; mu = talcToMu(v);
@@ -178,7 +171,7 @@ export const mount: SimMount = (root, ctx) => {
     if (ringN < 400) return;
     const top = counts[0] / ringN, side = counts[1] / ringN, down = counts[2] / ringN;
     const pc = (x: number) => Math.round(x * 100) + '%';
-    rCeil.textContent = pc(top); rSide.textContent = pc(side); rDown.textContent = pc(down);
+    rCeil.textContent = pc(top); rElse.textContent = (100 - Math.round(top * 100)) + '%';
     if (ringN < 1500) return;
     const check = (id: string, ok: boolean) => {
       if (!ok) { delete okSince[id]; return; }
@@ -254,10 +247,9 @@ export const mount: SimMount = (root, ctx) => {
     }
     c.drawImage(glow, 0, 0, w, h); c.restore();
     c.globalCompositeOperation = 'source-over';
-    // talc specks, drifting slowly
+    // talc specks (still: nothing moves unless the student changes something)
     for (const s of specks) {
-      s.ph += dt * 0.6;
-      const sx = X(s.x + Math.sin(s.ph) * 0.006), sy = Y(s.y + Math.cos(s.ph * 0.7) * 0.004);
+      const sx = X(s.x), sy = Y(s.y);
       const inBeam = Math.abs(s.x) < GEOM.beamHalf * 1.3 ? 0.55 : 0.28;
       c.fillStyle = `rgba(235,235,225,${inBeam})`; c.fillRect(sx, sy, s.r, s.r);
     }
@@ -269,8 +261,6 @@ export const mount: SimMount = (root, ctx) => {
     c.strokeStyle = '#8fb3c8'; c.lineWidth = wt; c.lineJoin = 'miter';
     c.beginPath(); c.moveTo(x0 - wt / 2 - 6, L.yRim); c.lineTo(x0 - wt / 2, L.yRim + 4); c.lineTo(x0 - wt / 2, L.yBot + wt / 2);
     c.lineTo(x1 + wt / 2, L.yBot + wt / 2); c.lineTo(x1 + wt / 2, L.yRim); c.stroke();
-    c.fillStyle = '#8fb3c8';
-    for (let k = 1; k <= 4; k++) { const yy = Math.round(Y((GEOM.h * k) / 4.6)); c.fillRect(x1 - 12, yy, 10, 2); }
     // name tag beside the beaker: right side if it fits, else left side, else inside near the top
     const wName = amount > 0 ? 'Water + talc' : 'Water', wSz = tagSize(c, wName), wy = (L.ySurf + L.yBot) / 2;
     if (x1 + wt + 10 + wSz.w <= w - 4) canvasTag(c, wName, x1 + wt + 10, wy);
@@ -294,12 +284,8 @@ export const mount: SimMount = (root, ctx) => {
       }
       // keep finished rays for a moment, then drop them
       while (rays.length && rays[0].t >= rays[0].total && rays.length > 3) rays.shift();
-      // a second row when it would run into "Not to scale" (phones)
-      const rSz = tagSize(c, 'Red lines: light rays (model)'), nSz = tagSize(c, 'Not to scale');
-      const ry = 8 + rSz.w + 8 > w - 8 - nSz.w ? L.ceilH + 14 + nSz.h : L.ceilH + 10;
-      canvasTag(c, 'Red lines: light rays (model)', 8, ry, { base: 'top', kind: 'red' });
+      canvasTag(c, 'Red lines: paths of light', 8, L.ceilH + 10, { base: 'top', kind: 'red' });
     }
-    canvasTag(c, 'Not to scale', w - 8, L.ceilH + 10, { align: 'right', base: 'top', kind: 'muted' });
   }
 
   // ---- loop ----

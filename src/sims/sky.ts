@@ -12,10 +12,11 @@ const TASKS = [
   { id: 'sky-moon', label: 'On the Moon, look at the sky with the Sun above 20°.' },
 ];
 
+/** One muted line under the picture (12 words or fewer). */
 const INFO: Record<World, string> = {
-  earth: 'Air (mostly nitrogen, N, and oxygen, O) scatters blue light the most, so the sky is blue. At sunset the light crosses much more air, the blue is scattered away, and the Sun looks red.',
-  mars: 'Very thin air full of fine dust. The dust makes the day sky light brownish-orange and the sunset glow bluish near the Sun. Colours here are an approximation.',
-  moon: 'No atmosphere, so nothing scatters the light. The sky is black even in daytime.',
+  earth: 'Air scatters blue light the most. Sun size not to scale.',
+  mars: 'Thin, dusty air. Colours are approximate. Sun size not to scale.',
+  moon: 'No air, so nothing scatters the light. Sun size not to scale.',
 };
 
 const SUN_MIN = -2, SUN_MAX = 75, TOP_ELEV = 80, HORIZON = 0.7; // horizon at 70% of the height
@@ -55,11 +56,11 @@ const rgbCss = (c: V3, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[
 export const mount: SimMount = (root, ctx) => {
   addStyle('sky', `
     .sky-stage canvas { cursor: ns-resize; }
-    .sky-read { display: flex; flex-wrap: wrap; gap: 0; margin: 12px 0; padding: 0 2px 2px 0; }
-    .sky-read .readout { display: inline-flex; align-items: center; gap: 10px; margin: 0 -2px -2px 0; padding: 7px 12px; min-height: 44px; }
-    .sky-read .readout b { color: var(--accent); }
-    .sky-sw { flex: none; width: 20px; height: 20px; border: 2px solid #f2efe6; display: inline-block; }
-    @media (max-width: 600px) { .sky-read .readout { flex: 1 1 100%; } }
+    .sky-ctrls { align-items: end; }
+    .sky-read { margin: 4px 0 0; color: var(--ink); }
+    .sky-read span + span::before { content: "·"; margin: 0 10px; color: var(--muted); }
+    .sky-info { margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
+    @media (max-width: 600px) { .sky-ctrls > .ctl { flex: 1 1 100%; } }
   `);
   const tl = taskList(ctx, TASKS);
 
@@ -68,23 +69,16 @@ export const mount: SimMount = (root, ctx) => {
   let sun = param('sun') !== null && Number.isFinite(ps) ? clamp(Math.round(ps), SUN_MIN, SUN_MAX) : 50;
   let marsHigh = false, marsLow = false;
 
-  root.append(el('p', {}, 'Choose a world and move the Sun with the slider, or drag it up and down in the picture. Watch how diffusion (scattering) of sunlight colours the sky.'));
-  const ch = choice<World>('World', [{ value: 'earth', label: 'Earth' }, { value: 'mars', label: 'Mars' }, { value: 'moon', label: 'Moon' }], world, v => { world = v; restart(); });
-  const sl = slider('Height of the Sun', SUN_MIN, SUN_MAX, sun, 1, v => setSun(v, false), v => `${v}°`);
-  root.append(el('div', { class: 'controls' }, ch.el, sl.el));
-
   const narrow = (root.clientWidth || 600) < 560;
-  const stage = stage2d(root, narrow ? 4 / 3 : 16 / 9, 540);
+  const stage = stage2d(root, narrow ? 1.1 : 16 / 9, 540);
   stage.wrap.classList.add('sky-stage');
   const c = stage.ctx;
 
-  const info = el('p', { class: 'note' });
-  const mk = () => { const sw = el('span', { class: 'sky-sw' }); const b = el('b', {}); return { sw, b }; };
-  const rTop = mk(), rNear = mk(), rSun = mk();
-  root.append(el('div', { class: 'sky-read' },
-    el('span', { class: 'readout' }, rTop.sw, 'Sky overhead: ', rTop.b),
-    el('span', { class: 'readout' }, rNear.sw, 'Sky near the Sun: ', rNear.b),
-    el('span', { class: 'readout' }, rSun.sw, 'The Sun: ', rSun.b)), info, tl.el);
+  const ch = choice<World>('World', [{ value: 'earth', label: 'Earth' }, { value: 'mars', label: 'Mars' }, { value: 'moon', label: 'Moon' }], world, v => { world = v; restart(); });
+  const sl = slider('Height of the Sun', SUN_MIN, SUN_MAX, sun, 1, v => setSun(v, false), v => `${v}°`);
+  const rTop = el('span', {}), rSun = el('span', {});
+  const info = el('p', { class: 'sky-info' });
+  root.append(el('div', { class: 'controls sky-ctrls' }, ch.el, sl.el), el('p', { class: 'sky-read' }, rTop, rSun), info, tl.el);
 
   // ---- progressive sky buffer ----
   const buf = document.createElement('canvas'); const bctx = buf.getContext('2d')!;
@@ -186,27 +180,16 @@ export const mount: SimMount = (root, ctx) => {
       c.stroke();
     }
 
-    // labels and elevation scale: square mono tags (docs/DESIGN.md)
-    c.strokeStyle = '#f2efe6'; c.lineWidth = 2;
-    for (const e of [20, 40, 60]) {
-      const y = Math.round(yH - e / dpp); c.beginPath(); c.moveTo(0, y); c.lineTo(10, y); c.stroke();
-      canvasTag(c, `${e}°`, 10, y, { kind: 'muted' });
-    }
-    // one tag for the Sun: solid block, one fill, no outlined glyphs
+    // one label: the Sun and its height
     const ly = sun > 60 ? syp + R + 18 : sun < 2 ? yH - ground(0.5) / dpp - R - 20 : syp - R - 16;
-    canvasTag(c, `Sun: ${sun}°`, sxp, ly, { align: 'center', kind: 'yellow' });
-    canvasTag(c, 'Looking towards the Sun', w / 2, Math.min(h - 44, yH + 30), { align: 'center', kind: 'muted' });
-    canvasTag(c, 'Sun size not to scale', w - 8, h - 8, { align: 'right', base: 'bottom', kind: 'muted' });
-    canvasTag(c, world === 'earth' ? 'Earth' : world === 'mars' ? 'Mars' : 'The Moon', w - 10, 10,
-      { align: 'right', base: 'top', font: '800 18px Bricolage, "Arial Black", sans-serif', upper: false });
+    canvasTag(c, `Sun ${sun}°`, sxp, ly, { align: 'center' });
   }
 
   function updateReadouts() {
-    const top = skyPixel(world, 85, 180, sun), near = skyPixel(world, Math.max(2, sun + 5), 8, sun);
+    const top = skyPixel(world, 85, 180, sun);
     const sd = sunDisc(world, sun), sc = sd.rgb.map(x => x * (0.3 + 0.7 * sd.bright)) as V3;
-    const set = (r: { sw: HTMLElement; b: HTMLElement }, col: V3, name: string) => { r.sw.style.background = rgbCss(col); r.b.textContent = name; };
-    set(rTop, top, skyName(top)); set(rNear, near, skyName(near));
-    set(rSun, sc, sun < -0.3 ? 'below the horizon' : sunName(sc));
+    rTop.textContent = `Sky overhead: ${skyName(top)}`;
+    rSun.textContent = `Sun: ${sun < -0.3 ? 'below the horizon' : sunName(sc)}`;
   }
   /** Display name only: a dark sky on a world with air still has a colour, so do not call it black or grey. */
   function skyName(c: V3) {

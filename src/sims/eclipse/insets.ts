@@ -1,7 +1,6 @@
 // The two 2D inset views: the sky from your place, and the Moon's phase seen from the Earth.
 import { ECL, SUN, sunHiddenAt, norm3, sub3, dot3, clamp, type V3 } from '../../physics';
 import { cross3, scale3, add3, moonAlbedo, type GroundView } from './model';
-import { canvasTag } from '../sky-view';
 
 type C2 = CanvasRenderingContext2D;
 const mix = (a: number[], b: number[], t: number) => a.map((x, i) => x + (b[i] - x) * t);
@@ -60,24 +59,14 @@ export function drawGround(c: C2, w: number, h: number, g: GroundView) {
     // the Moon's dark disc (its near side gets no sunlight); only when it is near the Sun in the sky
     const near = g.sep < 1.2;
     if (near) {
-    c.fillStyle = total ? '#05060a' : rgb(mix(top, [0, 0, 0], 0.55));
-    c.beginPath(); c.arc(mx, my, mr, 0, Math.PI * 2); c.fill();
-    c.setLineDash([3, 3]); c.strokeStyle = 'rgba(200,215,255,0.55)'; c.lineWidth = 1;
-    c.beginPath(); c.arc(mx, my, mr, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
-    // a very thin ring of Sun is still bright: keep it visible
-    if (g.moonR < g.sunR && g.sep + g.moonR <= g.sunR) {
-      c.strokeStyle = '#fff3c8'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, sr - 0.5, 0, Math.PI * 2); c.stroke();
-    }
-    }
-    // the Moon is somewhere else in the sky: point to it
-    const off = Math.hypot(mx - cx, my - cy);
-    if ((mx < -mr || mx > w + mr || my < -mr || my > h + mr) && near && g.moonAlt > 0 && off > 0) {
-      const ux = (mx - cx) / off, uy = (my - cy) / off;
-      const k = Math.min((w / 2 - 22) / Math.abs(ux || 1e-9), (h / 2 - 22) / Math.abs(uy || 1e-9));
-      const ax = cx + ux * k, ay = cy + uy * k;
-      c.fillStyle = '#f2efe6'; c.strokeStyle = '#000'; c.lineWidth = 2; c.lineJoin = 'miter'; c.beginPath();
-      c.moveTo(ax + ux * 11, ay + uy * 11); c.lineTo(ax - uy * 7, ay + ux * 7); c.lineTo(ax + uy * 7, ay - ux * 7); c.closePath(); c.stroke(); c.fill();
-      canvasTag(c, 'Moon', clamp(ax - ux * 34, 32, w - 32), clamp(ay - uy * 22, 14, h - 14), { align: 'center' });
+      c.fillStyle = total ? '#05060a' : rgb(mix(top, [0, 0, 0], 0.55));
+      c.beginPath(); c.arc(mx, my, mr, 0, Math.PI * 2); c.fill();
+      c.setLineDash([3, 3]); c.strokeStyle = 'rgba(200,215,255,0.55)'; c.lineWidth = 1;
+      c.beginPath(); c.arc(mx, my, mr, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+      // a very thin ring of Sun is still bright: keep it visible
+      if (g.moonR < g.sunR && g.sep + g.moonR <= g.sunR) {
+        c.strokeStyle = '#fff3c8'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, sr - 0.5, 0, Math.PI * 2); c.stroke();
+      }
     }
   }
   // the ground (horizon), seen when the Sun is low or set
@@ -91,12 +80,9 @@ export function drawGround(c: C2, w: number, h: number, g: GroundView) {
   }
   c.textBaseline = 'alphabetic';
   if (night) {
-    c.fillStyle = '#f2efe6'; c.textAlign = 'center'; c.font = '800 18px Bricolage, "Arial Black", sans-serif';
-    c.fillText('It is night at your place.', cx, cy - 8);
-    c.font = '14px Atkinson, Verdana, sans-serif'; c.fillStyle = '#a9a595';
-    c.fillText('Click the day side of the Earth.', cx, cy + 14);
+    c.fillStyle = '#f2efe6'; c.textAlign = 'center'; c.font = '600 14px Atkinson, Verdana, sans-serif';
+    c.fillText('Night at your place', cx, cy + 5);
   }
-  canvasTag(c, 'Zoomed view', w - 6, h - 6, { align: 'right', base: 'bottom', kind: 'muted' });
 }
 
 /** "The Moon seen from Earth": every pixel is shaded with the model's sunlight and Earth's shadow. */
